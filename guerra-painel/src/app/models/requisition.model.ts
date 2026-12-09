@@ -21,6 +21,25 @@ export const ACTIVE_STATUS_GROUPS: RequestStatus[] = [
 
 export const SEPARADORES_ESTOQUE = ['MICHAEL', 'RAMOM', 'LUCAS'];
 
+export type LogoPresetId = 'clipboard' | 'box' | 'chart' | 'barcode' | 'sliders';
+export type FontSizeScale = 'sm' | 'md' | 'lg' | 'xl';
+
+export interface AppSettingsConfig {
+  logoType: 'preset' | 'custom';
+  logoPreset: LogoPresetId;
+  customLogoDataUrl: string;
+  fontSize: FontSizeScale;
+  colaboradores: string[];
+}
+
+export const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
+  logoType: 'preset',
+  logoPreset: 'clipboard',
+  customLogoDataUrl: '',
+  fontSize: 'md',
+  colaboradores: [...SEPARADORES_ESTOQUE]
+};
+
 export interface RequisitionCard {
   id: string;
   rowNumber?: number;

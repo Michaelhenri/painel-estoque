@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { SEPARADORES_ESTOQUE } from '../../models/requisition.model';
 import { GuerraService } from '../../services/guerra';
 
 @Component({
@@ -68,7 +67,7 @@ import { GuerraService } from '../../services/guerra';
                 (ngModelChange)="filterCompletedSeparador.set($event)"
                 class="w-full bg-[#121212] border border-[#343434] focus:border-emerald-400 rounded px-3 py-1.5 text-white outline-none cursor-pointer">
                 <option value="">Todos (Estoque)</option>
-                @for (colab of separadores; track colab) {
+                @for (colab of guerra.colaboradoresList(); track colab) {
                   <option [value]="colab">{{ colab }}</option>
                 }
               </select>
@@ -164,7 +163,6 @@ import { GuerraService } from '../../services/guerra';
 })
 export class CompletedView {
   readonly guerra = inject(GuerraService);
-  readonly separadores = SEPARADORES_ESTOQUE;
 
   readonly filterCompletedDate = signal<string>('');
   readonly filterCompletedHour = signal<string>('');

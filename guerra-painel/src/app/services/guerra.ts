@@ -1,7 +1,11 @@
 import { Injectable, computed, effect, signal } from '@angular/core';
 import {
   ACTIVE_STATUS_GROUPS,
+  AppSettingsConfig,
+  DEFAULT_APP_SETTINGS,
+  FontSizeScale,
   INITIAL_DEMO_CARDS,
+  LogoPresetId,
   ProductItem,
   RequestStatus,
   RequisitionCard
@@ -9,6 +13,7 @@ import {
 
 const STORAGE_KEY_CARDS = 'guerra_board_cards_v3';
 const STORAGE_KEY_API = 'guerra_board_sheets_api_v1';
+const STORAGE_KEY_SETTINGS = 'guerra_board_settings_v1';
 
 @Injectable({ providedIn: 'root' })
 export class GuerraService {
@@ -21,6 +26,16 @@ export class GuerraService {
   // Modais
   readonly showAddModal = signal<boolean>(false);
   readonly showSheetsModal = signal<boolean>(false);
+  readonly showSettingsModal = signal<boolean>(false);
+
+  // Configurações persistentes
+  readonly settings = signal<AppSettingsConfig>(this.loadInitialSettings());
+
+  readonly colaboradoresList = computed<string[]>(() =>
+    (this.settings().colaboradores || [])
+      .map(nome => nome.trim().toUpperCase())
+      .filter(Boolean)
+  );
 
   // Sincronização Planilha
   readonly sheetsApiUrl = signal<string>(localStorage.getItem(STORAGE_KEY_API) || '');
@@ -55,6 +70,34 @@ export class GuerraService {
         // Ignora erro de quota
       }
     });
+
+    effect(() => {
+      const currentSettings = this.settings();
+      try {
+        localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(currentSettings));
+      } catch {
+        // Ignora erro de quota
+      }
+      this.applyRootFontSize(currentSettings.fontSize);
+    });
+  }
+
+  private applyRootFontSize(scale: FontSizeScale): void {
+    if (typeof document === 'undefined') return;
+    switch (scale) {
+      case 'sm':
+        document.documentElement.style.fontSize = '14.4px';
+        break;
+      case 'lg':
+        document.documentElement.style.fontSize = '17.6px';
+        break;
+      case 'xl':
+        document.documentElement.style.fontSize = '19.2px';
+        break;
+      default:
+        document.documentElement.style.fontSize = '16px';
+        break;
+    }
   }
 
   private loadInitialCards(): RequisitionCard[] {
@@ -68,6 +111,79 @@ export class GuerraService {
       // Fallback para dados iniciais
     }
     return INITIAL_DEMO_CARDS;
+  }
+
+  private loadInitialSettings(): AppSettingsConfig {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_SETTINGS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...DEFAULT_APP_SETTINGS,
+          ...parsed,
+          colaboradores: Array.isArray(parsed?.colaboradores)
+            ? parsed.colaboradores.map((n: string) => String(n).trim().toUpperCase()).filter(Boolean)
+            : [...DEFAULT_APP_SETTINGS.colaboradores]
+        };
+      }
+    } catch {
+      // Fallback para padrão
+    }
+    return { ...DEFAULT_APP_SETTINGS, colaboradores: [...DEFAULT_APP_SETTINGS.colaboradores] };
+  }
+
+  setLogoPreset(preset: LogoPresetId): void {
+    this.settings.update(s => ({
+      ...s,
+      logoType: 'preset',
+      logoPreset: preset
+    }));
+  }
+
+  setCustomLogo(dataUrl: string): void {
+    this.settings.update(s => ({
+      ...s,
+      logoType: 'custom',
+      customLogoDataUrl: dataUrl
+    }));
+  }
+
+  setFontSize(fontSize: FontSizeScale): void {
+    this.settings.update(s => ({
+      ...s,
+      fontSize
+    }));
+  }
+
+  addColaborador(name: string): boolean {
+    const clean = name.trim().toUpperCase();
+    if (!clean) return false;
+    if (this.colaboradoresList().includes(clean)) return false;
+
+    this.settings.update(s => ({
+      ...s,
+      colaboradores: [...(s.colaboradores || []), clean]
+    }));
+    return true;
+  }
+
+  updateColaborador(index: number, newName: string): boolean {
+    const clean = newName.trim().toUpperCase();
+    if (!clean) return false;
+    const current = [...this.colaboradoresList()];
+    if (index < 0 || index >= current.length) return false;
+    if (current.some((item, idx) => idx !== index && item === clean)) return false;
+
+    current[index] = clean;
+    this.settings.update(s => ({ ...s, colaboradores: current }));
+    return true;
+  }
+
+  removeColaborador(index: number): void {
+    const current = [...this.colaboradoresList()];
+    if (index < 0 || index >= current.length) return;
+    current.splice(index, 1);
+    this.settings.update(s => ({ ...s, colaboradores: current }));
   }
 
   getCountByStatus(status: RequestStatus): number {

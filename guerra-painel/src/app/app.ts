@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { ACTIVE_STATUS_GROUPS, RequestStatus } from './models/requisition.model';
+import { ACTIVE_STATUS_GROUPS, FontSizeScale, RequestStatus } from './models/requisition.model';
 import { GuerraService } from './services/guerra';
 import { Navbar } from './components/navbar/navbar';
 import { CardItem } from './components/card-item/card-item';
@@ -7,10 +7,11 @@ import { SidePanel } from './components/side-panel/side-panel';
 import { CompletedView } from './components/completed-view/completed-view';
 import { AddModal } from './components/add-modal/add-modal';
 import { SheetsModal } from './components/sheets-modal/sheets-modal';
+import { SettingsModal } from './components/settings-modal/settings-modal';
 
 @Component({
   selector: 'app-root',
-  imports: [Navbar, CardItem, SidePanel, CompletedView, AddModal, SheetsModal],
+  imports: [Navbar, CardItem, SidePanel, CompletedView, AddModal, SheetsModal, SettingsModal],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .status-zone.is-zone-over {
@@ -19,7 +20,9 @@ import { SheetsModal } from './components/sheets-modal/sheets-modal';
     }
   `],
   template: `
-    <div class="flex flex-col h-screen w-screen overflow-hidden bg-[#121212] text-neutral-200">
+    <div
+      class="flex flex-col h-screen w-screen overflow-hidden bg-[#121212] text-neutral-200 transition-[font-size] duration-150"
+      [style.font-size]="getFontSizeCss(guerra.settings().fontSize)">
       <app-navbar />
 
       @if (guerra.activeTab() === 'GUERRA_DO_DIA') {
@@ -104,12 +107,26 @@ import { SheetsModal } from './components/sheets-modal/sheets-modal';
 
       <app-add-modal />
       <app-sheets-modal />
+      <app-settings-modal />
     </div>
   `
 })
 export class App {
   readonly guerra = inject(GuerraService);
   readonly activeStatusList = ACTIVE_STATUS_GROUPS;
+
+  getFontSizeCss(scale: FontSizeScale): string {
+    switch (scale) {
+      case 'sm':
+        return '14.4px';
+      case 'lg':
+        return '17.6px';
+      case 'xl':
+        return '19.2px';
+      default:
+        return '16px';
+    }
+  }
 
   onZoneDragOver(event: DragEvent, status: RequestStatus): void {
     event.preventDefault();

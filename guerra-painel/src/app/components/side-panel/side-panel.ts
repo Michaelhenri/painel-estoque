@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RequestStatus, RequisitionCard, SEPARADORES_ESTOQUE } from '../../models/requisition.model';
+import { RequestStatus, RequisitionCard } from '../../models/requisition.model';
 import { GuerraService } from '../../services/guerra';
 
 @Component({
@@ -325,7 +325,6 @@ import { GuerraService } from '../../services/guerra';
 })
 export class SidePanel {
   readonly guerra = inject(GuerraService);
-  readonly separadores = SEPARADORES_ESTOQUE;
   readonly draftCard = signal<RequisitionCard | null>(null);
   readonly pickerValue = signal<string>('');
 
@@ -342,7 +341,7 @@ export class SidePanel {
   });
 
   readonly availableSeparadores = computed(() =>
-    this.separadores.filter(colab => !this.selectedResponsaveis().includes(colab.toUpperCase()))
+    this.guerra.colaboradoresList().filter(colab => !this.selectedResponsaveis().includes(colab.toUpperCase()))
   );
 
   constructor() {

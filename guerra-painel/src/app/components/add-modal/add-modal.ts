@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ProductItem, RequestStatus, SEPARADORES_ESTOQUE } from '../../models/requisition.model';
+import { ProductItem, RequestStatus } from '../../models/requisition.model';
 import { GuerraService } from '../../services/guerra';
 
 @Component({
@@ -149,12 +149,11 @@ import { GuerraService } from '../../services/guerra';
 })
 export class AddModal {
   readonly guerra = inject(GuerraService);
-  readonly separadores = SEPARADORES_ESTOQUE;
   readonly selectedResponsaveis = signal<string[]>([]);
   readonly pickerValue = signal<string>('');
 
   readonly availableSeparadores = computed(() =>
-    this.separadores.filter(colab => !this.selectedResponsaveis().includes(colab))
+    this.guerra.colaboradoresList().filter(colab => !this.selectedResponsaveis().includes(colab))
   );
 
   form = {
