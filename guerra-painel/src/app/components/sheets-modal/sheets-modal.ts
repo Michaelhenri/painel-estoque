@@ -31,7 +31,7 @@ import { GuerraService } from '../../services/guerra';
 
           <div class="p-5 space-y-4 max-h-[78vh] overflow-y-auto">
             <p class="text-neutral-300 leading-relaxed">
-              O script abaixo lê automaticamente todas as colunas de produtos da sua aba <strong>GUERRA DO DIA</strong> e importa qualquer requisição nova já como <strong>1. PENDENTE</strong> no topo da tela.
+              O script abaixo lê automaticamente todas as colunas de produtos da sua aba <strong>GUERRA DO DIA</strong> e importa qualquer requisição nova como <strong>1. PENDENTE</strong> e sem separador atribuído, para que quem assumir no estoque defina seu nome e o status.
             </p>
 
             <div class="bg-[#161616] p-3.5 rounded border border-[#303030] space-y-2">
@@ -120,7 +120,7 @@ export class SheetsModal {
       observacao: "REQUISIÇÃO DE ESTOQUE",
       hora: horaStr,
       data: dataStr,
-      colaborador: String(row[4] || "MICHAEL").toUpperCase(),
+      colaborador: "",
       email: String(row[1] || ""),
       status: "1. PENDENTE",
       produtos: produtos

@@ -124,7 +124,7 @@ import { GuerraService } from '../../services/guerra';
                       <td class="py-3 px-4 font-bold text-white">{{ item.solicitante }}</td>
                       <td class="py-3 px-4">
                         <span class="px-2 py-0.5 rounded bg-[#2c2c2c] text-sky-300 font-semibold">
-                          {{ item.colaborador }}
+                          {{ item.colaborador || 'SEM SEPARADOR' }}
                         </span>
                       </td>
                       <td class="py-3 px-4 text-neutral-300 max-w-xs truncate">{{ item.observacao }}</td>
@@ -185,7 +185,12 @@ export class CompletedView {
       if (fDate && !c.data.toLowerCase().includes(fDate)) return false;
       if (fHour && !c.hora.toLowerCase().includes(fHour) && !(c.horaConclusao || '').toLowerCase().includes(fHour)) return false;
       if (fSolic && !c.solicitante.toLowerCase().includes(fSolic)) return false;
-      if (fSep && c.colaborador.toUpperCase() !== fSep) return false;
+      if (fSep) {
+        const responsaveis = (c.colaborador || '')
+          .split(',')
+          .map(item => item.trim().toUpperCase());
+        if (!responsaveis.includes(fSep)) return false;
+      }
       if (fProd && !c.observacao.toLowerCase().includes(fProd) && !c.produtos.some(p => p.nome.toLowerCase().includes(fProd))) return false;
 
       if (globalTerm) {

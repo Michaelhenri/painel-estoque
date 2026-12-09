@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RequestStatus, RequisitionCard, SEPARADORES_ESTOQUE } from '../../models/requisition.model';
@@ -101,13 +101,30 @@ import { GuerraService } from '../../services/guerra';
             <div>
               <label class="block text-[11px] text-sky-400 font-semibold mb-1">SELECIONE O COLABORADOR*</label>
               <select
-                [ngModel]="card.colaborador"
-                (ngModelChange)="updateDraft('colaborador', $event)"
+                [ngModel]="pickerValue()"
+                (ngModelChange)="onSelectResponsavel($event)"
                 class="w-full bg-[#141414] border border-[#3e3e3e] focus:border-sky-400 rounded px-3 py-2 text-white font-semibold outline-none cursor-pointer">
-                @for (colab of separadores; track colab) {
+                <option value="">{{ selectedResponsaveis().length ? 'Adicionar outro responsável...' : 'Selecione o colaborador...' }}</option>
+                @for (colab of availableSeparadores(); track colab) {
                   <option [value]="colab">{{ colab }}</option>
                 }
               </select>
+
+              @if (selectedResponsaveis().length > 0) {
+                <div class="flex flex-wrap gap-1.5 mt-1.5">
+                  @for (colab of selectedResponsaveis(); track colab) {
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[11px] font-bold">
+                      {{ colab }}
+                      <button
+                        type="button"
+                        (click)="removeResponsavel(colab)"
+                        class="hover:text-white cursor-pointer leading-none">
+                        ✕
+                      </button>
+                    </span>
+                  }
+                </div>
+              }
             </div>
 
             <!-- STATUS -->
@@ -230,7 +247,7 @@ import { GuerraService } from '../../services/guerra';
                 </div>
                 <h3 class="text-lg font-bold text-white mt-1">
                   {{ card.solicitante }}
-                  <span class="text-xs font-normal text-neutral-400 ml-1">(Separador: {{ card.colaborador }})</span>
+                  <span class="text-xs font-normal text-neutral-400 ml-1">(Responsáveis: {{ card.colaborador || 'SEM SEPARADOR' }})</span>
                 </h3>
                 @if (card.observacao) {
                   <p class="text-xs text-amber-300/90 mt-0.5 uppercase">{{ card.observacao }}</p>
@@ -310,18 +327,47 @@ export class SidePanel {
   readonly guerra = inject(GuerraService);
   readonly separadores = SEPARADORES_ESTOQUE;
   readonly draftCard = signal<RequisitionCard | null>(null);
+  readonly pickerValue = signal<string>('');
 
   readonly isMaximized = signal<boolean>(false);
   readonly isProductsExpanded = signal<boolean>(false);
   readonly checkedItems = signal<Record<number, boolean>>({});
 
+  readonly selectedResponsaveis = computed<string[]>(() => {
+    const raw = this.draftCard()?.colaborador || '';
+    return raw
+      .split(',')
+      .map(item => item.trim().toUpperCase())
+      .filter(Boolean);
+  });
+
+  readonly availableSeparadores = computed(() =>
+    this.separadores.filter(colab => !this.selectedResponsaveis().includes(colab.toUpperCase()))
+  );
+
   constructor() {
     effect(() => {
       const selected = this.guerra.selectedCard();
       this.draftCard.set(selected ? { ...selected } : null);
+      this.pickerValue.set('');
       this.checkedItems.set({});
       this.isProductsExpanded.set(false);
     });
+  }
+
+  onSelectResponsavel(colab: string): void {
+    const target = colab.trim().toUpperCase();
+    if (target && !this.selectedResponsaveis().includes(target)) {
+      const nextList = [...this.selectedResponsaveis(), target];
+      this.updateDraft('colaborador', nextList.join(', '));
+    }
+    this.pickerValue.set('');
+  }
+
+  removeResponsavel(colab: string): void {
+    const target = colab.trim().toUpperCase();
+    const nextList = this.selectedResponsaveis().filter(item => item !== target);
+    this.updateDraft('colaborador', nextList.join(', '));
   }
 
   toggleCheckedItem(index: number): void {
@@ -370,6 +416,7 @@ export class SidePanel {
   closePanel(): void {
     this.isMaximized.set(false);
     this.isProductsExpanded.set(false);
+    this.pickerValue.set('');
     this.guerra.selectedCard.set(null);
   }
 }

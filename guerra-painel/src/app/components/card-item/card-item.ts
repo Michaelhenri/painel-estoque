@@ -81,9 +81,15 @@ import { GuerraService } from '../../services/guerra';
 
         <!-- Colaborador Separador -->
         <div class="mt-1 flex items-center justify-between gap-2">
-          <span class="text-[11px] font-semibold text-neutral-300 uppercase">
-            {{ card().colaborador }}
-          </span>
+          @if (card().colaborador) {
+            <span class="text-[11px] font-semibold text-neutral-300 uppercase">
+              {{ card().colaborador }}
+            </span>
+          } @else {
+            <span class="text-[10px] font-semibold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-1.5 py-0.5 rounded uppercase">
+              SEM SEPARADOR
+            </span>
+          }
           <span class="text-[10px] text-neutral-500">
             {{ card().data }}
           </span>

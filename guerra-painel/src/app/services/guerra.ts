@@ -172,7 +172,7 @@ export class GuerraService {
       observacao: (dataForm.observacao || (dataForm.semProdutos ? 'CONFERÊNCIA / ATIVIDADE INTERNA' : 'REQUISIÇÃO DE ESTOQUE')).toUpperCase(),
       hora,
       data,
-      colaborador: dataForm.colaborador || 'MICHAEL',
+      colaborador: (dataForm.colaborador || '').toUpperCase(),
       email: dataForm.email || 'estoque@kayroslink.com.br',
       status: dataForm.status,
       produtos: validProducts,
@@ -238,7 +238,7 @@ export class GuerraService {
           return {
             ...row,
             status: prev ? prev.status : '1. PENDENTE',
-            colaborador: prev ? prev.colaborador : row.colaborador,
+            colaborador: prev ? prev.colaborador : (row.colaborador || '').toUpperCase(),
             observacao: prev ? prev.observacao : row.observacao,
             horaConclusao: prev ? prev.horaConclusao : undefined,
             order: prev ? prev.order : idx + 1

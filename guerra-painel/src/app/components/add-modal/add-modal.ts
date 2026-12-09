@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ProductItem, RequestStatus, SEPARADORES_ESTOQUE } from '../../models/requisition.model';
@@ -18,7 +18,7 @@ import { GuerraService } from '../../services/guerra';
           (click)="$event.stopPropagation()">
           
           <div class="px-5 py-4 bg-[#1a1a1a] border-b border-[#303030] flex items-center justify-between">
-            <h2 class="text-base font-bold text-white">+ Nova Requisição (Entra em 1. PENDENTE)</h2>
+            <h2 class="text-base font-bold text-white">+ Nova Requisição / Tarefa</h2>
             <button
               type="button"
               (click)="guerra.showAddModal.set(false)"
@@ -28,24 +28,43 @@ import { GuerraService } from '../../services/guerra';
           </div>
 
           <div class="p-5 space-y-3.5 max-h-[75vh] overflow-y-auto text-xs">
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-neutral-400 mb-1">Nome do Solicitante*</label>
+                <label class="block text-neutral-400 mb-1">Nome do Solicitante / Origem</label>
                 <input
                   type="text"
                   [(ngModel)]="form.solicitante"
-                  placeholder="EX: CARLOS EDUARDO"
+                  placeholder="EX: CARLOS EDUARDO OU ESTOQUE"
                   class="w-full bg-[#141414] border border-[#363636] rounded px-3 py-2 text-white outline-none focus:border-sky-400 uppercase" />
               </div>
+
               <div>
-                <label class="block text-neutral-400 mb-1">Separador Responsável*</label>
+                <label class="block text-neutral-400 mb-1">Responsável(is)</label>
                 <select
-                  [(ngModel)]="form.colaborador"
-                  class="w-full bg-[#141414] border border-[#363636] rounded px-3 py-2 text-white outline-none focus:border-sky-400">
-                  @for (colab of separadores; track colab) {
+                  [ngModel]="pickerValue()"
+                  (ngModelChange)="onSelectResponsavel($event)"
+                  class="w-full bg-[#141414] border border-[#363636] rounded px-3 py-2 text-white outline-none focus:border-sky-400 cursor-pointer">
+                  <option value="">Selecionar responsável...</option>
+                  @for (colab of availableSeparadores(); track colab) {
                     <option [value]="colab">{{ colab }}</option>
                   }
                 </select>
+
+                @if (selectedResponsaveis().length > 0) {
+                  <div class="flex flex-wrap gap-1 mt-1.5">
+                    @for (colab of selectedResponsaveis(); track colab) {
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-300 text-[11px] font-bold">
+                        {{ colab }}
+                        <button
+                          type="button"
+                          (click)="removeResponsavel(colab)"
+                          class="hover:text-white cursor-pointer leading-none">
+                          ✕
+                        </button>
+                      </span>
+                    }
+                  </div>
+                }
               </div>
             </div>
 
@@ -63,18 +82,17 @@ import { GuerraService } from '../../services/guerra';
             </div>
 
             <div>
-              <label class="block text-neutral-400 mb-1">Observação / Técnico / Conferência</label>
+              <label class="block text-neutral-400 mb-1">Observação</label>
               <input
                 type="text"
                 [(ngModel)]="form.observacao"
-                placeholder="CONFERÊNCIA MENSAL: TÉCNICO..."
                 class="w-full bg-[#141414] border border-[#363636] rounded px-3 py-2 text-white outline-none focus:border-sky-400 uppercase" />
             </div>
 
             <!-- Produtos Dinâmicos -->
             <div class="pt-2">
               <div class="flex items-center justify-between mb-2">
-                <label class="text-neutral-300 font-semibold">Produtos Solicitados</label>
+                <label class="text-neutral-300 font-semibold">Produtos Solicitados (Opcional para tarefas)</label>
                 <button
                   type="button"
                   (click)="addProductRow()"
@@ -132,10 +150,16 @@ import { GuerraService } from '../../services/guerra';
 export class AddModal {
   readonly guerra = inject(GuerraService);
   readonly separadores = SEPARADORES_ESTOQUE;
+  readonly selectedResponsaveis = signal<string[]>([]);
+  readonly pickerValue = signal<string>('');
+
+  readonly availableSeparadores = computed(() =>
+    this.separadores.filter(colab => !this.selectedResponsaveis().includes(colab))
+  );
 
   form = {
     solicitante: '',
-    colaborador: 'MICHAEL',
+    colaborador: '',
     status: '1. PENDENTE' as RequestStatus,
     observacao: '',
     email: '',
@@ -145,9 +169,11 @@ export class AddModal {
   constructor() {
     effect(() => {
       if (this.guerra.showAddModal()) {
+        this.selectedResponsaveis.set([]);
+        this.pickerValue.set('');
         this.form = {
           solicitante: '',
-          colaborador: 'MICHAEL',
+          colaborador: '',
           status: '1. PENDENTE',
           observacao: '',
           email: '',
@@ -155,6 +181,17 @@ export class AddModal {
         };
       }
     });
+  }
+
+  onSelectResponsavel(colab: string): void {
+    if (colab && !this.selectedResponsaveis().includes(colab)) {
+      this.selectedResponsaveis.update(list => [...list, colab]);
+    }
+    this.pickerValue.set('');
+  }
+
+  removeResponsavel(colab: string): void {
+    this.selectedResponsaveis.update(list => list.filter(item => item !== colab));
   }
 
   addProductRow(): void {
@@ -166,7 +203,12 @@ export class AddModal {
   }
 
   saveCard(): void {
-    this.guerra.createNewCard(this.form);
+    const hasValidProduct = this.form.produtos.some(p => p.nome.trim() !== '');
+    this.guerra.createNewCard({
+      ...this.form,
+      colaborador: this.selectedResponsaveis().join(', '),
+      semProdutos: !hasValidProduct
+    });
     this.guerra.showAddModal.set(false);
   }
 }
