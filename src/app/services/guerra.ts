@@ -1,4 +1,4 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, OnDestroy, computed, effect, signal } from '@angular/core';
 import {
   ACTIVE_STATUS_GROUPS,
   AppSettingsConfig,
@@ -18,8 +18,10 @@ const STORAGE_KEY_SETTINGS = 'guerra_board_settings_v1';
 const DEFAULT_APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbw0f2YxZdmCraQhdcPbchF2G8djh9OrO_4nDKs8nBQsEy7hfDpRBi9yABtoBCy6jUrb/exec';
 
+const AUTO_SYNC_INTERVAL_MS = 25000;
+
 @Injectable({ providedIn: 'root' })
-export class GuerraService {
+export class GuerraService implements OnDestroy {
   readonly cards = signal<RequisitionCard[]>(this.loadInitialCards());
   readonly activeTab = signal<'GUERRA_DO_DIA' | 'CONCLUIDOS'>('GUERRA_DO_DIA');
   readonly searchTerm = signal<string>('');
@@ -55,6 +57,7 @@ export class GuerraService {
   private skipNextSettingsPush = false;
   private cardsPushTimer: ReturnType<typeof setTimeout> | null = null;
   private settingsPushTimer: ReturnType<typeof setTimeout> | null = null;
+  private autoSyncTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly activeCardsCount = computed(() =>
     this.cards().filter(c => c.status !== 'CONCLUIDO').length
@@ -109,7 +112,40 @@ export class GuerraService {
     this.initialized = true;
 
     if (this.sheetsApiUrl()) {
-      this.syncFromGoogleSheets();
+      void this.syncFromGoogleSheets();
+      this.startAutoSync();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.stopAutoSync();
+    if (this.cardsPushTimer) clearTimeout(this.cardsPushTimer);
+    if (this.settingsPushTimer) clearTimeout(this.settingsPushTimer);
+  }
+
+  private buildApiGetUrl(rawUrl: string): string {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) return '';
+    const separator = trimmed.includes('?') ? '&' : '?';
+    return `${trimmed}${separator}api=1`;
+  }
+
+  startAutoSync(): void {
+    this.stopAutoSync();
+    if (typeof window === 'undefined') return;
+
+    this.autoSyncTimer = setInterval(() => {
+      if (!this.sheetsApiUrl().trim()) return;
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (this.isSyncing() || this.selectedCard()) return;
+      void this.syncFromGoogleSheets({ silent: true });
+    }, AUTO_SYNC_INTERVAL_MS);
+  }
+
+  stopAutoSync(): void {
+    if (this.autoSyncTimer !== null) {
+      clearInterval(this.autoSyncTimer);
+      this.autoSyncTimer = null;
     }
   }
 
@@ -480,7 +516,10 @@ export class GuerraService {
       id: 'req-' + Date.now(),
       rowNumber: this.cards().length + 2,
       solicitante: (dataForm.solicitante || 'NOVO SOLICITANTE').toUpperCase(),
-      observacao: (dataForm.observacao || (dataForm.semProdutos ? 'CONFERÊNCIA / ATIVIDADE INTERNA' : 'REQUISIÇÃO DE ESTOQUE')).toUpperCase(),
+      observacao: (
+        dataForm.observacao ||
+        (dataForm.semProdutos ? 'CONFERÊNCIA / ATIVIDADE INTERNA' : 'REQUISIÇÃO DE ESTOQUE')
+      ).toUpperCase(),
       hora,
       data,
       colaborador: (dataForm.colaborador || '').toUpperCase(),
@@ -529,30 +568,37 @@ export class GuerraService {
     this.sheetsApiUrl.set(cleanUrl);
     localStorage.setItem(STORAGE_KEY_API, cleanUrl);
     if (cleanUrl) {
-      this.syncFromGoogleSheets();
+      void this.syncFromGoogleSheets();
+      this.startAutoSync();
+    } else {
+      this.stopAutoSync();
     }
   }
 
-  async syncFromGoogleSheets(): Promise<void> {
+  async syncFromGoogleSheets(options?: { silent?: boolean }): Promise<void> {
     const url = this.sheetsApiUrl().trim();
     if (!url) return;
 
+    const silent = Boolean(options?.silent);
     this.isSyncing.set(true);
     try {
-      const response = await fetch(url, { redirect: 'follow' });
+      const apiUrl = this.buildApiGetUrl(url);
+      const response = await fetch(apiUrl, { redirect: 'follow' });
       const data = await response.json();
 
       if (Array.isArray(data)) {
         if (data.length > 0) {
           this.skipNextCardsPush = true;
           this.cards.set(data.map((row, idx) => this.normalizeCard(row, idx)));
-          this.flashStatus(`Sincronizado! ${data.length} requisições carregadas.`);
+          if (!silent) {
+            this.flashStatus(`Sincronizado! ${data.length} requisições carregadas.`);
+          }
         }
         return;
       }
 
       if (data && data.ok) {
-        if (Array.isArray(data.cards) && data.cards.length > 0) {
+        if (Array.isArray(data.cards)) {
           this.skipNextCardsPush = true;
           this.cards.set(
             data.cards.map((row: RequisitionCard, idx: number) => this.normalizeCard(row, idx))
@@ -572,19 +618,26 @@ export class GuerraService {
             fontSize: ['sm', 'md', 'lg', 'xl'].includes(remoteSettings?.fontSize)
               ? remoteSettings.fontSize
               : prev.fontSize,
-            colaboradores: remoteColabs !== null
-              ? remoteColabs
-              : (Array.isArray(remoteSettings?.colaboradores) ? remoteSettings.colaboradores : prev.colaboradores)
+            colaboradores:
+              remoteColabs !== null
+                ? remoteColabs
+                : Array.isArray(remoteSettings?.colaboradores)
+                  ? remoteSettings.colaboradores
+                  : prev.colaboradores
           }));
         }
 
-        const totalCards = Array.isArray(data.cards) ? data.cards.length : 0;
-        this.flashStatus(`Sincronizado com Google Sheets! (${totalCards} cards)`);
-      } else {
+        if (!silent) {
+          const totalCards = Array.isArray(data.cards) ? data.cards.length : 0;
+          this.flashStatus(`Sincronizado com Google Sheets! (${totalCards} cards)`);
+        }
+      } else if (!silent) {
         this.flashStatus(data?.error || 'Resposta inesperada do Apps Script.');
       }
     } catch {
-      this.flashStatus('Erro ao ler URL da planilha. Verifique a implantação do Apps Script.');
+      if (!silent) {
+        this.flashStatus('Erro ao ler URL da planilha. Verifique a implantação do Apps Script.');
+      }
     } finally {
       this.isSyncing.set(false);
     }

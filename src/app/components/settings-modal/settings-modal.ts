@@ -48,13 +48,11 @@ interface FontSizeOption {
           <div class="p-5 space-y-6 max-h-[78vh] overflow-y-auto">
             <!-- 1. EDITAR LOGO -->
             <section class="space-y-3 bg-[#171717] border border-[#2c2c2c] rounded-lg p-4">
-              <div class="flex items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-sm font-bold text-white">1. Editar Logo</h3>
-                  <p class="text-[11px] text-neutral-400">
-                    Escolha uma das 5 logos pré-setadas ou envie um arquivo .PNG (redimensionado automaticamente para o padrão).
-                  </p>
-                </div>
+              <div>
+                <h3 class="text-sm font-bold text-white">1. Editar Logo</h3>
+                <p class="text-[11px] text-neutral-400">
+                  Escolha uma das 5 logos pré-setadas do painel.
+                </p>
               </div>
 
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
@@ -63,7 +61,7 @@ interface FontSizeOption {
                     type="button"
                     (click)="guerra.setLogoPreset(item.id)"
                     class="p-3 rounded-lg border flex flex-col items-center justify-center gap-1.5 transition cursor-pointer"
-                    [class]="guerra.settings().logoType === 'preset' && guerra.settings().logoPreset === item.id
+                    [class]="guerra.settings().logoPreset === item.id
                       ? 'bg-sky-500/20 border-sky-400 text-sky-300'
                       : 'bg-[#1e1e1e] border-[#323232] text-neutral-300 hover:border-neutral-500'">
                     @switch (item.id) {
@@ -95,33 +93,6 @@ interface FontSizeOption {
                     }
                     <span class="text-[11px] font-semibold">{{ item.label }}</span>
                   </button>
-                }
-              </div>
-
-              <div class="pt-2 border-t border-[#282828] flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
-                  <label class="px-3 py-1.5 rounded bg-[#2a2a2a] hover:bg-[#353535] border border-[#404040] text-white font-semibold cursor-pointer transition">
-                    Upload Logo (.PNG)
-                    <input
-                      type="file"
-                      accept="image/png"
-                      (change)="onPngUpload($event)"
-                      class="hidden" />
-                  </label>
-
-                  @if (guerra.settings().logoType === 'custom' && guerra.settings().customLogoDataUrl) {
-                    <div class="flex items-center gap-2 bg-[#121212] border border-[#333333] rounded px-2.5 py-1">
-                      <img
-                        [src]="guerra.settings().customLogoDataUrl"
-                        alt="Logo personalizada"
-                        class="w-7 h-7 object-contain" />
-                      <span class="text-[11px] text-emerald-400 font-medium">PNG ativo</span>
-                    </div>
-                  }
-                </div>
-
-                @if (logoError()) {
-                  <span class="text-[11px] text-rose-400">{{ logoError() }}</span>
                 }
               </div>
             </section>
@@ -268,7 +239,7 @@ interface FontSizeOption {
           <!-- Rodapé -->
           <div class="px-5 py-3 bg-[#1a1a1a] border-t border-[#303030] flex items-center justify-between">
             <span class="text-[11px] text-neutral-400">
-              Alterações salvas automaticamente no navegador.
+              Alterações sincronizadas com a configuração central.
             </span>
             <button
               type="button"
@@ -300,7 +271,6 @@ export class SettingsModal {
     { id: 'xl', label: 'Extra', scaleText: '120%' }
   ];
 
-  readonly logoError = signal<string>('');
   readonly isEditorOpen = signal<boolean>(false);
   readonly newColabName = signal<string>('');
   readonly editingIndex = signal<number | null>(null);
@@ -351,54 +321,6 @@ export class SettingsModal {
     if (this.editingIndex() === index) {
       this.cancelEdit();
     }
-  }
-
-  onPngUpload(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-
-    this.logoError.set('');
-
-    if (file.type !== 'image/png' && !file.name.toLowerCase().endsWith('.png')) {
-      this.logoError.set('Selecione apenas arquivos .PNG.');
-      input.value = '';
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const targetSize = 128;
-        const canvas = document.createElement('canvas');
-        canvas.width = targetSize;
-        canvas.height = targetSize;
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          this.logoError.set('Não foi possível processar a imagem.');
-          return;
-        }
-
-        ctx.clearRect(0, 0, targetSize, targetSize);
-        const ratio = Math.min(targetSize / img.width, targetSize / img.height);
-        const drawW = Math.max(1, Math.round(img.width * ratio));
-        const drawH = Math.max(1, Math.round(img.height * ratio));
-        const offsetX = Math.floor((targetSize - drawW) / 2);
-        const offsetY = Math.floor((targetSize - drawH) / 2);
-
-        ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-        const resizedPngDataUrl = canvas.toDataURL('image/png');
-        this.guerra.setCustomLogo(resizedPngDataUrl);
-      };
-      img.onerror = () => {
-        this.logoError.set('Erro ao ler a imagem .PNG.');
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
-    input.value = '';
   }
 
   closeModal(): void {
